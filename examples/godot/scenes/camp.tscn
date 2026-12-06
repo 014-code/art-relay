@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://art/generated/chair.glb" id="1"]
+
+[node name="Camp" type="Node3D"]
+
+[node name="Props" type="Node3D" parent="."]
+
+[node name="Chair" parent="Props" instance=ExtResource("1")]

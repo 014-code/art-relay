@@ -23,6 +23,8 @@ const receiptSchema = z.strictObject({
 interface SyncOptions {
   config: string;
   artifactDir: string;
+  assetId?: string;
+  expectedPreview?: SyncPreview;
   dryRun?: boolean;
   onResult?: (result: string) => void;
 }
@@ -39,15 +41,27 @@ async function verifiedArtifact(path: string, expected: { bytes: number; sha256:
   }
 }
 
-async function prepareSync(config: string, artifactDir: string) {
+export async function readProjectConfig(config: string) {
   const configFile = await realpath(config);
   const project = dirname(configFile);
-  const artifact = await realpath(artifactDir);
   const parsed = configSchema.safeParse(parse(await readFile(configFile, "utf8")));
   if (!parsed.success)
     throw new Error(`Invalid sync config: ${config}\n${z.prettifyError(parsed.error)}`);
   const { destinationRoot, target, assets } = parsed.data;
   assertPortableRelativePath(destinationRoot, "Destination root");
+  const routes = Object.entries(assets).map(([assetId, destination]) => ({ assetId, destination }));
+  if (!routes.length) throw new Error("Sync config must map at least one asset.");
+  // Validate all mappings and collisions, even if the caller selects just one asset.
+  planSync(
+    routes.map(({ assetId }) => ({ id: assetId, artifactPath: `assets/${assetId}.glb` })),
+    routes,
+  );
+  return { project, target, destinationRoot, routes };
+}
+
+async function prepareSync(config: string, artifactDir: string, assetId?: string) {
+  const { project, target, destinationRoot, routes } = await readProjectConfig(config);
+  const artifact = await realpath(artifactDir);
   const generated = join(project, destinationRoot);
   if (
     within(artifact, generated) ||
@@ -56,8 +70,9 @@ async function prepareSync(config: string, artifactDir: string) {
   ) {
     throw new Error("Artifact directory must not overlap the destination root or sync receipt.");
   }
-  const routes = Object.entries(assets).map(([assetId, destination]) => ({ assetId, destination }));
-  if (!routes.length) throw new Error("Sync config must map at least one asset.");
+  const selected =
+    assetId === undefined ? routes : routes.filter((route) => route.assetId === assetId);
+  if (!selected.length) throw new Error(`Asset is not mapped in the project: ${assetId}`);
 
   const manifestFile = await existingFile(artifact, "manifest.json");
   if (!manifestFile) throw new Error(`No manifest.json in artifact directory: ${artifact}`);
@@ -65,7 +80,7 @@ async function prepareSync(config: string, artifactDir: string) {
   if (!decoded.success)
     throw new Error(`Invalid artifact manifest:\n${z.prettifyError(decoded.error)}`);
   const manifest = decoded.data;
-  const plan = planSync(manifest.assets, routes);
+  const plan = planSync(manifest.assets, selected);
   const byId = new Map(manifest.assets.map((asset) => [asset.id, asset]));
   for (const asset of manifest.assets) {
     if (asset.artifactPath !== `assets/${asset.id}.glb`) {
@@ -108,11 +123,42 @@ async function prepareSync(config: string, artifactDir: string) {
   return { project, target, manifest, entries, receipt, receiptFile };
 }
 
-export async function syncArtifact({ config, artifactDir, dryRun, onResult }: SyncOptions) {
-  const { project, target, manifest, entries, receipt, receiptFile } = await prepareSync(
-    config,
-    artifactDir,
-  );
+function summarize(plan: Awaited<ReturnType<typeof prepareSync>>) {
+  return {
+    project: plan.project,
+    target: plan.target,
+    buildId: plan.manifest.buildId,
+    entries: plan.entries.map(({ action, destination, asset, current }) => ({
+      assetId: asset.id,
+      action,
+      destination,
+      currentSha256: current ?? null,
+      nextSha256: asset.sha256,
+    })),
+  };
+}
+
+export type SyncPreview = ReturnType<typeof summarize>;
+
+export async function previewSync(config: string, artifactDir: string, assetId: string) {
+  return summarize(await prepareSync(config, artifactDir, assetId));
+}
+
+export async function syncArtifact({
+  config,
+  artifactDir,
+  assetId,
+  expectedPreview,
+  dryRun,
+  onResult,
+}: SyncOptions) {
+  const plan = await prepareSync(config, artifactDir, assetId);
+  if (expectedPreview && JSON.stringify(expectedPreview) !== JSON.stringify(summarize(plan))) {
+    throw new Error(
+      "The project or artifact changed since preview. Preview again before applying.",
+    );
+  }
+  const { project, target, manifest, entries, receipt, receiptFile } = plan;
   let hasReceipt = Boolean(receiptFile);
   for (const [index, entry] of entries.entries()) {
     const { action, destination, source, asset, current } = entry;

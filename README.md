@@ -30,5 +30,7 @@ node dist/cli/main.js --help
 - [V1 规划与验收](V1-PLAN.md)
 - [本地批量构建用法与验证](docs/local-build.md)
 - [本地同步用法与验证](docs/local-sync.md)
+- [Godot / Unity TUI：中英文用法与验证](docs/tui.md)
+- [TUI 规划：场景引用与模型替换](docs/tui-plan.md)
 - [仓库开发约定](AGENTS.md)
 - [模块边界和扩展点](docs/architecture.md)

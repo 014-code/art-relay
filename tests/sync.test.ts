@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { syncArtifact } from "../src/sync/sync.js";
+import { previewSync, syncArtifact } from "../src/sync/sync.js";
 
 let root: string;
 let project: string;
@@ -88,6 +88,24 @@ assets:
 afterEach(async () => rm(root, { recursive: true, force: true }));
 
 describe("local sync", () => {
+  it("a selected replacement writes only the selected asset", async () => {
+    const preview = await previewSync(config, first, "props/chair");
+    expect(preview.entries.map((entry) => entry.assetId)).toEqual(["props/chair"]);
+    await syncArtifact({
+      config,
+      artifactDir: first,
+      assetId: "props/chair",
+      expectedPreview: preview,
+    });
+    expect(await readdir(join(project, destination))).toEqual(["chair.glb"]);
+  });
+
+  it("rejects a replacement if a different artifact is presented after preview", async () => {
+    const preview = await previewSync(config, first, "props/chair");
+    const sync = { config, artifactDir: second, assetId: "props/chair", expectedPreview: preview };
+    await expect(syncArtifact(sync)).rejects.toThrow(/changed since preview/);
+    expect(await readdir(project)).toEqual(["project.yaml"]);
+  });
   it("can preview without creating project files or state", async () => {
     const log: string[] = [];
     await run(first, true, (message) => log.push(message));

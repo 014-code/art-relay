@@ -16,6 +16,9 @@ const help = [
   "       art-relay build --config <source.yaml> --out <new-directory>",
   "                      [--blender <executable>] [--source-commit <sha>]",
   "       art-relay sync --config <project.yaml> --artifact-dir <directory> [--dry-run]",
+  "       art-relay inspect --config <project.yaml> [--artifact-dir <directory>]",
+  "                        [--godot <executable> | --unity <executable>] [--scene-dir <directory>]",
+  "                        [--lang en|zh] [--plain]",
   "",
   "Export a complete GLB artifact. Existing output directories are never replaced.",
   "Blender is located on PATH unless --blender is supplied.",
@@ -31,7 +34,7 @@ export async function runCli(
   if (
     args.length === 0 ||
     (args.length === 1 && (arg === "--help" || arg === "-h")) ||
-    ((arg === "build" || arg === "sync") &&
+    ((arg === "build" || arg === "sync" || arg === "inspect") &&
       rest.length === 1 &&
       (rest[0] === "--help" || rest[0] === "-h"))
   ) {
@@ -110,6 +113,10 @@ export async function runCli(
       output.error(`${error instanceof Error ? error.message : String(error)} See sync --help.`);
       return 2;
     }
+  }
+  if (arg === "inspect") {
+    const { runInspect } = await import("./inspect.js");
+    return runInspect(rest, output);
   }
   output.error(`Unsupported arguments: ${args.join(" ")}. See --help.`);
   return 2;

@@ -11,6 +11,8 @@
 | `src/build` | 读取配置、调用处理器、暂存和生成清单 | 本地构建和 Blender 静态 GLB 处理器已实现 |
 | `src/sync` | 消费端路由、摘要校验、预检、写入与收据 | `planSync` 只计算路由；`syncArtifact` 执行实际本地同步 |
 | `src/backends` | 提供只读制品目录，以及临时下载目录的生命周期 | 仅有 `ArtifactSource` 接口及两种引用类型 |
+| `src/inspect`、`scripts/godot`、`scripts/unity` | 读取已保存场景的直接资源引用，关联项目资产 | Godot 使用 PackedScene，Unity 使用 Editor 读取直接 GLB Prefab；不宣称覆盖间接引用 |
+| `src/tui` | 展示引用、预览并请求同步 | Ink 中英文界面；复用同一同步器，不直接读写场景 |
 
 ## 功能放在哪里
 
