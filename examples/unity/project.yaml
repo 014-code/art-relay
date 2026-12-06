@@ -1,0 +1,6 @@
+schemaVersion: 1
+target: example-unity
+destinationRoot: Assets/Art/Generated
+assets:
+  props/chair: chair.glb
+  props/table: Furniture/table.glb

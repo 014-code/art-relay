@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+.art-relay/
+examples/godot/.godot/
+examples/unity/Library/
+examples/unity/Temp/
+examples/unity/Logs/
+examples/unity/UserSettings/

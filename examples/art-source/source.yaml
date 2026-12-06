@@ -1,0 +1,6 @@
+schemaVersion: 1
+assets:
+  - id: props/chair
+    source: chair.blend
+  - id: props/table
+    source: table.blend

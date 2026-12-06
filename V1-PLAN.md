@@ -1,6 +1,6 @@
 # ArtRelay V1：跨电脑的美术资产交付
 
-状态：设计草案，尚未实现。本文定义第一版的范围、实施顺序和验收条件。
+状态：[双引擎导入](docs/engine-import-verification.md)、[本地生产端](docs/local-build.md)和[本地消费端](docs/local-sync.md)已验证。自动下载、锁定文件、跨机交付和 V1 整体验收未完成。
 
 ## 1. 产品目标
 
@@ -41,7 +41,7 @@ assets:
 
 最终制品为 `manifest.json` 和 `assets/<asset-id>.glb`，可由现有 CI 打包。清单至少记录：
 
-- 协议版本、完整源提交 SHA、构建标识（GitHub Actions 用 run ID + attempt）。
+- 协议版本、构建标识与来源。当前本地构建用独立 UUID；可显式传入完整源提交 SHA，未传时记为 `null`。GitHub Actions 的 run ID + attempt 属于后续远程发布协议。
 - Blender 版本、CLI 版本、导出预设。
 - 每个资产的 ID、源相对路径、制品相对路径、大小与 SHA-256。
 
@@ -76,9 +76,9 @@ Godot 项目可以把相同 ID 映射到 `art/generated/props`。目标相对游
 
 | 命令 | 用途 |
 | --- | --- |
-| `art-relay build --config <source.yaml> --out <artifact-dir>` | 调后台 Blender 生成完整制品；本地试跑和共享构建机走同一入口 |
-| `art-relay sync --config <project.yaml> --artifact-dir <artifact-dir> --dry-run` | 检查路由、版本和冲突，只打印计划 |
-| `art-relay sync --config <project.yaml> --artifact-dir <artifact-dir>` | 从本地已解包制品同步；不依赖网络 |
+| `art-relay build --config <source.yaml> --out <new-artifact-dir>` | 已实现：调后台 Blender 生成完整制品；不覆盖已有目录 |
+| `art-relay sync --config <project.yaml> --artifact-dir <artifact-dir> --dry-run` | 已实现：校验本地制品和冲突，只打印计划 |
+| `art-relay sync --config <project.yaml> --artifact-dir <artifact-dir>` | 已实现：从本地已解包制品同步；不依赖网络 |
 | `art-relay sync --config <project.yaml> --lock <art-relay.lock.json>` | 从精确锁定版本取制品，再走同一个同步器；锁定文件生成方式在远程切片确定 |
 
 单仓库、单 TypeScript 包，避免空壳插件和过早拆包。使用 Node.js LTS、TypeScript、pnpm、YAML 解析加 Zod、Vitest；Blender Python 脚本在 Blender 自带解释器里运行。第一个技术验证完成后，固定 Node、Blender、Godot、Unity Editor 和 glTFast 的实际通过版本，不宣称支持未验证的组合。
@@ -105,7 +105,7 @@ Godot 用原生 glTF 导入；Unity 用固定版本的 glTFast。V1 不要求写
 
 | 阶段 | 实施内容 | 完成条件 |
 | --- | --- | --- |
-| 0. 技术验证 | 建立最小样例；用后台 Blender 导出同一个椅子；分别放入两个示例工程 | 两边实际能加载并显示网格；记录命令、版本和观察结果。先解决 Unity 包兼容性，不把它拖到最后 |
+| 0. 技术验证 | 建立最小样例；用后台 Blender 导出同一个椅子；分别放入两个示例工程 | 两边实际能加载并实例化网格；记录命令、版本和观察结果。视觉验收留在 V1 发布阶段 |
 | 1. 本地生产端 | 初始化单包工程；实现配置、导出、整批暂存、清单与日志 | 两个源文件生成可校验制品；模拟导出失败时不发布半成品 |
 | 2. 本地消费端 | 实现映射、dry-run、同步收据及安全覆盖；补临时目录集成测试 | 仅有制品和项目的独立检出目录能同步；重复同步不重写；冲突和失败可诊断 |
 | 3. 跨机交付 | 加发布分支构建和制品上传、精确版本下载与锁定；补上手文档 | 共享 runner 发布 v1/v2；另一台机器只凭 CLI 和游戏检出即可选版本同步 |
